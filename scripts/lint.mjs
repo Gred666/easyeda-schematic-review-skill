@@ -544,7 +544,10 @@ export function lintModel(model, options = {}) {
   for (const comp of model.components) {
     if (comp.category !== 'led') continue;
     const nets = componentNets(comp);
-    if (!nets.some(n => findSeriesResistor(model, n))) {
+    // Only a resistor on the LED's signal net can limit its current; any resistor
+    // on a power or ground rail (pull-up, divider) would otherwise count.
+    const signalNets = nets.filter(n => !isGroundNetName(n) && !isPowerNetName(n));
+    if (!signalNets.some(n => findSeriesResistor(model, n))) {
       push(mkFinding('R013', 'P1', 'medium', 'component', { designator: comp.designator },
         [{ kind: 'component', uid: comp.uid, designator: comp.designator }, ...nets.map(n => ({ kind: 'net', net: n, pins: [] }))],
         { designators: [comp.designator], uids: [comp.uid], nets }));
