@@ -1507,3 +1507,15 @@ test('cli mode waits for project loading before opening a page', async () => {
   assert.ok(emptyLists >= 2);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('classification: "开关频率" (switching frequency) in a description does not make a driver IC a switch', () => {
+  const driver = classifyComponent({
+    designator: 'U2', name: 'HT16K33A-28SOP', description: '开关频率:-;通道数:1;拓扑结构:-;', props: {}, pins: [],
+  });
+  assert.equal(driver.category, 'ic');
+  // A real switch described in Chinese is still a switch.
+  const sw = classifyComponent({ designator: 'SW1', name: 'TS-1088-AR02016', description: '轻触开关', props: {}, pins: [] });
+  assert.equal(sw.category, 'switch');
+  const sw2 = classifyComponent({ designator: 'S1', name: 'SS-12D00', description: '拨动开关', props: {}, pins: [] });
+  assert.equal(sw2.category, 'switch');
+});
