@@ -34,6 +34,8 @@ export function readBom(file) {
     value: findColumn(headers, HEADER_MAP.value),
     supplierPart: findColumn(headers, HEADER_MAP.supplierPart),
   };
+  // `cols.value` may resolve to the Comment column (a part name); keep the literal Value column separately.
+  const explicitValueCol = headers.findIndex(h => ['value', '值'].includes(normalizeHeader(h)));
   const warnings = [];
   if (cols.designator < 0) {
     return { available: false, reason: 'no-designator-column', headers, rows: [], warnings: ['BOM 缺少位号列'] };
@@ -51,6 +53,7 @@ export function readBom(file) {
       designators,
       quantity: Number.isFinite(qty) ? qty : null,
       value: cols.value >= 0 ? String(r[cols.value] ?? '').trim() : '',
+      explicitValue: explicitValueCol >= 0 ? String(r[explicitValueCol] ?? '').trim() : '',
       supplierPart: cols.supplierPart >= 0 ? String(r[cols.supplierPart] ?? '').trim() : '',
     });
   }
