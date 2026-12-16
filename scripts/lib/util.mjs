@@ -228,6 +228,13 @@ export function decodeText(buf) {
   if (buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf) {
     return new TextDecoder('utf-8').decode(buf.subarray(3));
   }
+  // EasyEDA Pro's getBomFile("design", "csv") exports UTF-16LE with a BOM.
+  if (buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xfe) {
+    return new TextDecoder('utf-16le').decode(buf.subarray(2));
+  }
+  if (buf.length >= 2 && buf[0] === 0xfe && buf[1] === 0xff) {
+    return new TextDecoder('utf-16be').decode(buf.subarray(2));
+  }
   const utf8 = new TextDecoder('utf-8', { fatal: false }).decode(buf);
   if (!utf8.includes('�')) return utf8;
   try { return new TextDecoder('gbk').decode(buf); } catch { return utf8; }

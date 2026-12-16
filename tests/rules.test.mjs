@@ -14,7 +14,7 @@ import { collectLive } from '../scripts/collect-live.mjs';
 import {
   parseCliVersion, versionAtLeast, detectCli, openCliTransport, cliInvoke, runCliJson, CLI_MIN_VERSION,
 } from '../scripts/lib/cli-transport.mjs';
-import { readJson, writeJson, ensureDir, pageFileKeyOf, pageLabelOf } from '../scripts/lib/util.mjs';
+import { readJson, writeJson, ensureDir, pageFileKeyOf, pageLabelOf, decodeText } from '../scripts/lib/util.mjs';
 
 const FIX = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'projects', 'ne555.enet');
 
@@ -1508,6 +1508,27 @@ test('cli mode waits for project loading before opening a page', async () => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test('decodeText decodes UTF-16 with a BOM, as exported by EasyEDA Pro getBomFile', () => {
+  const text = '位号\tValue\nR1\t5.1kΩ\n';
+  const le = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(text, 'utf16le')]);
+  assert.equal(decodeText(le), text);
+  const be = Buffer.from(le).swap16(); // FF FE becomes FE FF, each code unit byte-swapped
+  assert.equal(decodeText(be), text);
+  // UTF-8 with BOM and plain UTF-8 are unaffected.
+  assert.equal(decodeText(Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(text)])), text);
+  assert.equal(decodeText(Buffer.from(text)), text);
+});
+
+test('BOM: a UTF-16LE tab-separated export is parsed instead of silently skipping the BOM check', async () => {
+  const { readBom } = await import('../scripts/bom-check.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sch-review-bom-'));
+  const tsv = 'No.\tQuantity\tComment\tDesignator\tFootprint\tValue\tSupplier Part\r\n1\t2\t5.1k\tR1,R2\tR0603\t5.1k\tC23186\r\n';
+  fs.writeFileSync(path.join(dir, 'bom.csv'), Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(tsv, 'utf16le')]));
+  const bom = readBom(path.join(dir, 'bom.csv'));
+  assert.equal(bom.available, true);
+  assert.deepEqual(bom.rows[0].designators, ['R1', 'R2']);
+  assert.equal(bom.rows[0].supplierPart, 'C23186');
+  fs.rmSync(dir, { recursive: true, force: true });
 test('R013 reports an LED across the rails even when other resistors touch those rails', () => {
   const ledPins = [['1', 'K', 'GND'], ['2', 'A', '3V3']];
   const model = buildModel(netlist({
