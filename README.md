@@ -333,7 +333,7 @@ Severity levels:
 See [references/rule-catalog.md](references/rule-catalog.md) for every rule and
 its false-positive boundaries, and
 [references/review-checklist.md](references/review-checklist.md) for the full
-~280-item review checklist used by the AI.
+~300-item review checklist used by the AI.
 
 ### Safety and privacy
 
@@ -716,7 +716,7 @@ design.enet ────────┘                     │
 
 每条规则的判定细节和误报边界见
 [references/rule-catalog.md](references/rule-catalog.md)；AI 使用的完整审查清单约
-280 项，见 [references/review-checklist.md](references/review-checklist.md)。
+300 项，见 [references/review-checklist.md](references/review-checklist.md)。
 
 ### 安全与隐私
 

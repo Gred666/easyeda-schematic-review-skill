@@ -244,9 +244,10 @@ If multiple EDA windows are connected, ask the user which one to use and pass
 ## References
 
 - `references/netlist-format.md` — `.enet` structure and field mapping.
-- `references/review-checklist.md` — domain-by-domain review checklist (~280 items;
+- `references/review-checklist.md` — domain-by-domain review checklist (~300 items;
   `[D]` deterministic rules / `[A]` AI judgment / `[M]` datasheet / `[L]` PCB-only).
   Use it to pick domains during packet review; do not rely on R001–R060 alone.
+  The `consistency` packet is a cross-design table (no pins) for the C-BOM / C-NET / C-TST domains.
 - `references/rule-catalog.md` — rule IDs, severity, evidence, false-positive boundaries.
 - `references/ai-prompts.md` — packet prompt, output schema, evidence rules.
 - `references/drc-rules.md` — DRC rule name explanations.

@@ -26,6 +26,8 @@ Packet:
 <粘贴 packets/<fileKey>.json 的完整 JSON>
 
 先按 packet.checklist.domains 在 references/review-checklist.md 中定位对应域，再开始审查。
+`consistency` 包的 facts.components 是跨器件简表（无引脚），facts.nets 只有名称与属性；
+用它审查 C-BOM / C-NET / C-TST（归一化、DFM/DFT、测试点与调试口、网络命名一致性）。
 
 请按以下 JSON schema 输出：
 {
@@ -57,14 +59,18 @@ Packet:
 先阅读 `references/review-checklist.md`，按 packet 覆盖的域选取对应条目（`[A]`/`[M]` 标记）。
 规则 `[D]` 项已由 lint 覆盖，不要重复报告；AI 的重点是规则覆盖不到的拓扑、时序、保护、
 接口电平、BOM 可制造性等问题。
+`[L]` 项（PCB/布局/工艺）网表无法证明，不要写成 finding；需要提示时写入 open_questions，
+并注明“需 PCB/结构复核”。
 
 1. 电源与地：R007/R008/R029 已由规则覆盖，AI 重点看电源树、上电时序、保护与回流。
 2. IC：复位、BOOT、时钟、去耦、未用引脚、接口电平。
 3. 接口：I2C/SPI/UART/USB 的上下拉、终端、ESD、极性。
 4. 连接器：电源/地引脚、反接、热插拔、ESD。
 5. 无源/辅助：LED 限流、晶振负载、RC 时间常数、DNP。
-6. 模拟/传感/执行器：共模范围、参考源、驱动与续流、隔离。
+6. 模拟/传感/执行器：共模范围、参考源、驱动与续流、隔离；运放偏置/增益与 ADC 量程。
 7. 安全/安规/EMC：只做提示，缺少数据手册或结构信息时写入 open questions。
+8. 信号完整性与布局约束（C-SI）：端接、差分属性、去耦频段、Layout Note。
+9. 一致性包（跨器件表）：BOM 归一化、DFM/DFT、测试点与调试口、网络命名一致性。
 
 ## 常见误报
 

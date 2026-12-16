@@ -6,8 +6,8 @@
 | --- | --- |
 | 产品名 | `easyeda-schematic-review` |
 | 中文名 | 嘉立创EDA 原理图审查 |
-| 文档版本 | 0.15（全量输出：--full 解除包/结论/截图/开放问题上限；合并判重与多增强修复；CLI 就绪轮询与可调超时） |
-| 日期 | 2026-11-20 |
+| 文档版本 | 0.17（审查覆盖补全：新增 C-SI 域与 22 条条目、一致性审查包、报告“审查限制”区块） |
+| 日期 | 2026-12-16 |
 | 状态 | 已定稿（Frozen），作为 v1.0.0 实现基线 |
 | 形态 | 标准 Claude Code Skill（`SKILL.md` + `scripts/` + `references/` + `assets/`） |
 | 报告形态 | **HTML 主报告**（可离线打开、带异常位置截图）+ JSON 机读报告 |
@@ -33,6 +33,8 @@
 | 0.13 | 截图页身份修复：页键带原理图维度（保留中文、碰撞加 UUID 后缀），逐页 SVG 不再互相覆盖；`comp.page`/`location.pages`/packets 写唯一“原理图 / 图页”标签与 `pageKey`；choosePage 裁剪前校验 uid 存在性与位号一致性（EasyEDA 图元 uid 为页内局部，跨页同 uid 是不同器件），全部不匹配输出占位；capture 用 collect 记录的 `svgViewBox` 校验缓存 SVG 身份，拒绝裁剪被覆盖的旧缓存；scope `page:` 兼容裸页名/页键且忽略大小写 |
 | 0.14 | CLI 模式：`--source cli --project <本地工程.eprj3>` 经桌面客户端内置 CLI（lceda-pro/easyeda-pro ≥ 4.1.70）`open --path` 建会话、**取图页列表并通过 `openDocument` + `waitForDocumentReady` + `activateDocument` 打开并激活图页**（默认第一个，`--page` 指定）、`invoke --session --ext-uuid eda` 执行与桥接模式相同的只读采集代码、`session close --destroy` 收尾；`--cli` 指定可执行文件、`--cli-show` 显示窗口；**不解析 .eprj3 文件格式**，工程数据一律经 editor API 读取；传输层可注入执行器（自动化测试不依赖真实 EDA）；打开工程可能触发客户端文件格式升级，需提示备份 |
 | 0.15 | 全量输出与正确性修复：新增 `--full`（审查包/正式结论/截图/开放问题一律不限，未审完的 AI 包视为失败、退出 6）；`--invoke-timeout`；开放问题上限参数化（lint/merge 同步，`--full` 不限）；合并判重改为必须落在网络/引脚证据上（仅共享器件不再判重、不同 ruleId 永不合并、AI 严重度高于目标条目不吸收），AI 增强改为 `aiEnhancements[]` 全量累积；CLI 打开工程后轮询图页列表直到加载完成再开页，`execute` 改 async；新增 7 条回归测试（83 总计） |
+| 0.16 | HTML 报告重设计：粘性工具栏（级别胶囊即筛选、搜索、评审进度、导出）；结论区（一句话结论 + 级别分布条 + 运行元信息）与审查覆盖并排；类别 × 级别、图页 × 级别矩阵（点击行筛选）；问题清单按 P0/P1、P2、P3 分组，P0/P1 全展开、P2/P3 默认折叠为单行摘要；新增评审状态筛选、仅看有截图、全部展开/收起、复制链接、hash 定位自动展开；修复“空状态占位常驻显示”缺陷；全部界面文案走 i18n（中英一致）；375px 无横向滚动、打印自动展开折叠项 |
+| 0.17 | 审查覆盖补全（对照外部“总则”）：清单新增 C-SI 信号完整性与布局约束域（9 项）及 22 条条目（运放虚地偏置/增益饱和/多级放大、TVS 截止电压与结电容、三级浪涌、地单点/磁珠隔离、掉电检测与储能、BOM 归一化、时钟/复位测试点、调试口可断开、电源/心跳灯、输出过流保护、热阻计算等），改写 C-ANA-07/C-PRT-02/C-CON-03；审查包域映射补齐 C-BOM/C-TST/C-SEN/C-NET/C-SI 并落地 PRD 既有的 `consistency` 跨器件包（无引脚简表）；模拟/传感器件追加 C-ANA/C-SEN；AI 提示词补充 `[L]` 处理；报告新增“审查限制”区块；新增回归测试（95 总计） |
 
 ## 目录
 
@@ -551,8 +553,8 @@ node scripts/review.mjs collect --source file --netlist design.enet [--bom bom.c
 | `component:<位号>` | 单个 IC/模块 + 1~2 跳邻居 + 引脚表 | T0/T1 |
 | `interface:<类型>` | 识别出的接口网络与器件（I2C/SPI/UART/USB/CAN/RS485/...） | T1 |
 | `connector:<位号>` | 连接器、ESD、保险丝、TVS、防反接 | T1 |
-| `passives` | 电阻/电容/电感的值、额定值、DNP、料号 | T2 |
-| `consistency` | 位号/网络命名、差分对、等长组、BOM 标志 | T2 |
+| `passives` | 其余无源/辅助/传感执行器件：值、额定值、DNP、料号（C-PAS/C-DIS/C-IND/C-BOM/C-SEN） | T2 |
+| `consistency` | 跨器件简表（无引脚）+ 网络属性表：BOM 归一化、DFM/DFT、测试点与调试口、网络命名一致性（C-BOM/C-NET/C-TST） | T2 |
 
 **focus → 必选包映射**：
 
@@ -635,37 +637,25 @@ node scripts/review.mjs collect --source file --netlist design.enet [--bom bom.c
 
 **报告页面结构**：
 
-1. **顶部概览栏**：项目、板卡、图页、审查时间、模式、网表版本、规则版本、模型；右侧放 P0/P1/P2/P3 与待确认的大数字。
-2. **风险仪表盘 + 风险统计表**：按严重级别、类别、图页的分布条/环形图；下方附“类别 × 级别”“图页 × 级别”统计表。
-3. **筛选与搜索**：按级别（全部/P0/P1/P2/P3/待确认）、类别、图页筛选；按位号、网络名、标题搜索。
-4. **Finding 卡片列表**：每条卡片包含：
-   - 级别徽章、类别标签、置信度、finding ID；
-   - 标题、一句话结论；
-   - **异常位置截图**（主图，红框标注相关器件/网络；点击可放大）；
-   - 证据表（位号、引脚、网络、属性、值）；
-   - 观察、影响、建议；
-   - 位置标签（图页、位号、网络）；
-   - 来源标签（规则 / AI；DRC 未映射项只在附录）。
-5. **待确认问题**：单独区块，不与正式 finding 混排。
-6. **审查覆盖与限制**：已审查包、未审查包、失败包、**覆盖率百分比**（器件/网络）、网表无法证明的内容。
-7. **附录**：器件表、网络表、DRC 原始结果（含未映射项）、截图清单、文件清单、复跑命令。
+1. **顶部工具栏（粘性）**：标题与项目/板卡；级别胶囊（全部 / P0 / P1 / P2 / P3，带计数，点击即筛选）；搜索框；评审进度（已处理 N / M）；导出评审纪要。
+2. **结论区 + 审查覆盖**（并排）：一句话结论（如“发现 1 个阻断问题，修复前不应投板”）、级别分布条与图例、项目/板卡/图页/模式/时间/模型/用时/Token、锚点导航、声明与提示条；右侧为器件/网络覆盖条与审查包、问题总数、待确认、已抑制、已省略、跳过规则。
+3. **风险矩阵**：类别 × 级别、图页 × 级别两张表（热力着色，点击行按该类别/图页筛选）。
+4. **筛选栏**：类别、图页、评审状态、仅看有截图、全部展开、清除筛选、显示 N / M。
+5. **问题清单（分组）**：
+   - **重点问题 · P0/P1**：全展开，含截图、证据、AI 补充、位置与评审操作；
+   - **中等问题 · P2**、**提示与建议 · P3**：默认折叠为单行摘要（级别、标题、规则/类别/来源/置信度、评审状态、ID、一句话观察），点击展开；
+   - 每条包含：级别徽章、规则/类别/来源/置信度、评审状态、finding ID、观察/影响/建议、AI 补充、证据表、位置标签、异常位置截图（主图，红框标注，点击放大）、评审三态 + 备注 + 复制链接。
+6. **待确认问题**：编号卡片（问题、原因、关联位号），不与正式 finding 混排。
+7. **附录**（折叠）：模型统计、覆盖明细（跳过规则）、DRC 原始结果、文件清单。
+8. **审查限制**：按数据手册/计算降额/PCB 布局/安规 EMC 四类列出网表无法证明、需人工复核的内容，并指向清单中的 `[M]`/`[L]` 条目。
 
-**“最需要关注的 3 件事”选取规则**：
-
-1. 先按级别：P0 → P1 → P2 → P3；
-2. 同级别按置信度：high → medium → low；
-3. 再按证据数量降序；
-4. 再按类别优先级：电源/连接性 → 接口 → 器件参数 → 一致性；
-5. 最后按图页/位号自然顺序稳定排序。
-
-- “最需要关注的 3 件事”只是顶部摘要卡片；点击可滚动到对应 finding；
-- finding 列表仍按完整顺序展示，不重复插入这 3 条，避免重复计数。
+**重点问题区选取规则**：P0/P1 全部进入“重点问题”组并全展开（不再只挑 3 条摘要卡，避免与清单重复）；组内顺序同正式清单（级别 → 置信度 → 证据数量 → 类别优先级 → 图页/位号自然顺序）。
 
 **视觉要求**：
 
 - 现代、清爽、工程感；浅色主题为主，支持 `prefers-color-scheme: dark`；
 - 颜色语义固定：P0 红、P1 橙、P2 琥珀、P3 蓝灰；不能只靠颜色，必须有文字标签；
-- 卡片式布局，最大宽度约 1200px，正文自适应；
+- 卡片式布局，最大宽度约 1240px，正文自适应；
 - 截图卡片使用圆角、细边框、轻阴影；红框高亮必须清晰；
 - 深色模式下截图外层加 1px `#334155` 边框和轻微内阴影，避免 `#FFFCF8` 底色刺眼；
 - 代码/网络名使用等宽字体；位号、网络名可一键复制；
@@ -2145,73 +2135,60 @@ tmp/schematic-review/<timestamp>/
 #### 6.9.2 页面结构
 
 ```html
-<body>
-  <header class="report-header">
-    <div class="title-block">
-      <h1>原理图审查报告</h1>
-      <p class="subtitle">项目 / 板卡 / 图页 / 审查时间</p>
-      <p class="disclaimer">本报告不替代人工评审与 EDA DRC</p>
-    </div>
-    <div class="severity-summary">
-      <div class="severity-card p0">P0 <strong>0</strong></div>
-      <div class="severity-card p1">P1 <strong>2</strong></div>
-      <div class="severity-card p2">P2 <strong>5</strong></div>
-      <div class="severity-card p3">P3 <strong>3</strong></div>
-      <div class="severity-card open">待确认 <strong>4</strong></div>
-    </div>
-  </header>
-
-  <section class="dashboard">
-    <!-- 风险分布条、类别分布、图页分布、覆盖率百分比（器件/网络） -->
-  </section>
-
-  <div class="partial-banner" hidden>
-    AI 审查未完成：已覆盖 X% 器件 / Y% 网络；未审查包见“审查覆盖”。
+<body class="lang-zh">
+<header class="topbar">                        <!-- 粘性工具栏 -->
+  <div class="topbar-inner">
+    <div class="brand">标题 · 项目/板卡</div>
+    <div class="sev-pills">全部 30 · P0 1 · P1 4 · P2 12 · P3 13</div>   <!-- 点击筛选 -->
+    <div class="topbar-tools">搜索 · 评审进度 · 导出评审纪要</div>
   </div>
-
-  <section class="risk-tables">
-    <!-- 类别×级别：行=category，列=P0/P1/P2/P3/合计 -->
-    <!-- 图页×级别：行=page，列=P0/P1/P2/P3/合计；page 未知时归入“未知图页” -->
+</header>
+<main class="container">
+  <section class="hero" id="overview">         <!-- 结论区 + 审查覆盖 -->
+    <div class="card hero-main">
+      <p class="eyebrow">审查结论</p>
+      <h1 class="verdict p0">发现 1 个阻断问题，修复前不应投板</h1>
+      <div class="sev-bar">…</div>            <!-- 级别分布条 -->
+      <ul class="sev-legend">…</ul>            <!-- P0/P1/P2/P3/待确认 计数 -->
+      <dl class="meta">项目 / 板卡 / 图页 / 模式 / 时间 / 模型 / 用时 / Token</dl>
+      <nav class="jumps">问题清单 · 待确认问题 · 审查覆盖 · 附录</nav>
+      <p class="disclaimer">本报告不替代人工评审与 EDA DRC</p>
+      <!-- 提示条：部分结果 / 审查范围 / 模型 warning -->
+    </div>
+    <aside class="card hero-side" id="coverage">
+      <!-- 器件、网络覆盖条；审查包、问题总数、待确认、已抑制、已省略（按规则）、跳过规则 -->
+    </aside>
   </section>
 
-  <section class="top-risks">
-    <!-- 最需要关注的 3 件事 -->
+  <section class="dash" id="matrix">           <!-- 类别 × 级别、图页 × 级别；点击行筛选 -->
+    <div class="card"><table class="matrix">…</table></div>
+    <div class="card"><table class="matrix">…</table></div>
   </section>
 
-  <nav class="toolbar">
-    <!-- 级别筛选、类别筛选、搜索框、仅看有截图 -->
-  </nav>
+  <section id="findings">
+    <div class="section-head">
+      <h2>问题清单</h2>
+      <div class="filters">类别 / 图页 / 评审状态 / 仅看有截图 / 全部展开 / 清除筛选 / 显示 N / M</div>
+    </div>
+    <div class="group g-critical">             <!-- 重点问题 · P0/P1：全展开 -->
+      <div class="group-head">标题 · 计数 · 说明 · 展开/收起本组</div>
+      <article class="finding sev-p0" id="F-001">…</article>
+    </div>
+    <div class="group g-minor">…</div>          <!-- 中等问题 · P2：默认折叠 -->
+    <div class="group g-info">…</div>           <!-- 提示与建议 · P3：默认折叠 -->
+    <div id="filter-empty" class="empty-state" hidden>没有符合筛选条件的问题</div>
+  </section>
 
-  <main class="findings">
-    <article class="finding-card" id="F-001" data-severity="P1" data-category="interface">
-      <header class="finding-header">...</header>
-      <figure class="finding-shot">
-        <img src="screenshots/F-001.svg" alt="SDA 相关器件位置截图" loading="lazy">
-        <figcaption>红框为 SDA 相关器件 U2、U3</figcaption>
-      </figure>
-      <!-- 截图失败时用占位块替代 figure：
-           <div class="shot-placeholder">截图不可用（离线/导出失败）</div>
-           固定高度 160px，保持卡片高度一致 -->
-
-      <div class="finding-body">
-        <table class="evidence">...</table>
-        <p class="observation">...</p>
-        <p class="impact">...</p>
-        <p class="suggestion">...</p>
-      </div>
-    </article>
-  </main>
-
-  <section class="open-questions">...</section>
-  <section class="coverage">...</section>
-  <section class="appendix">...</section>
-
-  <footer class="report-footer">
-    skillVersion / runId / 规则版本 / 模型 / 生成时间
-  </footer>
-  <div class="lightbox" hidden>...</div>
+  <section class="section" id="questions">…</section>    <!-- 待确认问题 -->
+  <section class="section" id="appendix">…</section>     <!-- 模型统计 / 覆盖明细 / DRC / 文件清单（折叠） -->
+  <footer class="report-footer">…</footer>
+</main>
+<div id="lightbox" hidden>…</div>
+<div id="toast"></div>
 </body>
 ```
+
+**信息层级（从上到下）**：结论与覆盖（30 秒判断整体风险）→ 类别/图页分布（定位高风险领域）→ 重点问题（P0/P1 全展开，含截图与证据）→ 其余问题（P2/P3 折叠为单行摘要，点击展开）→ 待确认 → 附录。
 
 #### 6.9.3 视觉规范
 
@@ -2229,7 +2206,8 @@ tmp/schematic-review/<timestamp>/
 | 圆角 | 卡片 12px；徽章 999px |
 | 阴影 | `0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.04)` |
 | 间距 | 8px 基准网格；卡片内边距 20~24px |
-| 最大宽度 | 1200px，居中；两侧留白 |
+| 最大宽度 | 1240px，居中；两侧留白 |
+| 分组 | 问题清单按 P0/P1、P2、P3 三组；P2/P3 默认折叠，打印时自动展开 |
 | 字号 | 正文 15~16px；标题 20~28px；截图图注 13px |
 | 覆盖率 | 顶部显示器件/网络覆盖率；`partial=true` 时显示黄色提示条 |
 | 分类依据 | `categoryBasis` 以 tooltip/小字展示，不占主视觉 |
@@ -2246,24 +2224,32 @@ tmp/schematic-review/<timestamp>/
 
 #### 6.9.4 卡片信息层级
 
-```text
-[P1 严重] [interface] [置信度 medium] [来源 rule]      #F-001
-标题：I2C SDA 网络缺少上拉电阻
-一句话：SDA 连接 U2.5、U3.2，未发现到电源的上拉电阻。
+展开态：
 
-┌─────────────────────────────────────────────┐
-│  异常位置截图（红框：U2、U3）                 │
-└─────────────────────────────────────────────┘
-证据：SDA → U2.5 / U3.2；未发现上拉电阻
-影响：开漏总线可能无法拉高，通信失败
-建议：确认总线电压后增加 2.2k~10k 上拉
-位置：P1 / U2、U3 / SDA
-评审：[待定] [确认修改] [豁免/误报]   备注：________
+```text
+▌[P0 阻断] 复位引脚直接接地，器件无法启动      R046 · 电源 · 规则 · 高置信   ● 待定   F-001
+│ 观察  U5.1（RES）直接连到 GND，没有上拉或复位电路。
+│ 影响  MCU 永远处于复位态，上电后无法启动。
+│ 建议  把 RES 改为经 10k 上拉到 3V3 …（浅绿底，强调可执行动作）
+│ [AI 补充] …（多条 AI 增强逐条展示）
+│ 证据  目标 / 类型 / 说明 表格；位号、网络名可点击复制
+│ 位置  [图页 主控板 / P1] [位号 U5] [网络 GND]
+│ [截图：红框标注相关器件，点击放大]（有截图时置于右侧）
+│ 评审  [待定 | 确认修改 | 豁免误报]  备注：______  复制链接
 ```
 
-- 器件分类依据 `categoryBasis` 以 tooltip 或小字展示，方便复核“为什么把它判成连接器/稳压器”；
-- 覆盖率百分比（器件/网络）显示在概览栏或仪表盘；
-- 重复位号时，卡片同时显示位号与 UID，避免歧义。
+折叠态（P2/P3 默认）：
+
+```text
+▌> [P2 中等] VBUS 电源轨没有明确来源      R007 · 电源 · 规则 · 高置信   ● 待定   F-006
+    VBUS 网络只连接了 USB1.A4、C7.1、L1.1，没有检测到电源输出型引脚。（最多 2 行）
+```
+
+- 折叠态保留：级别、标题、规则/类别/来源/置信度、评审状态、ID、一句话观察；点击标题行或箭头展开；
+- 组头提供“展开本组 / 收起本组”，筛选栏提供“全部展开”；筛选后无可见卡片的分组自动隐藏，计数实时更新；
+- 状态胶囊在折叠态也可见，便于快速识别已处理条目；
+- 截图仅在有图时占用右栏；无图且有失败原因时显示一行说明，不再放置大块占位卡；
+- 观察/影响/建议正文限宽（约 76ch），避免超宽屏下行长过长；英文报告标签列加宽。
 
 #### 6.9.5 页面线框图
 
@@ -2300,21 +2286,24 @@ tmp/schematic-review/<timestamp>/
 
 #### 6.9.6 筛选、搜索与状态
 
-- 顶部工具栏：
-  - 级别按钮：全部 / P0 / P1 / P2 / P3 / 待确认；
-  - 类别下拉：电源、连接性、接口、器件、保护、一致性、可制造性；
-  - 搜索框：匹配标题、位号、网络名、finding ID；
-  - 开关：仅看有截图、仅看 AI、仅看规则。
-  - 评审状态筛选：全部 / 待定 / 确认修改 / 豁免；
+- 顶部工具栏（粘性）：
+  - 级别胶囊：全部 / P0 / P1 / P2 / P3（带计数，点击筛选）；
+  - 搜索框：匹配标题、位号、网络名、规则、类别、图页（`/` 聚焦）；
+  - 评审进度与“导出评审纪要”按钮；
+- 问题清单筛选栏：
+  - 类别下拉、图页下拉、评审状态（全部 / 待定 / 确认修改 / 豁免误报）；
+  - 开关：仅看有截图；按钮：全部展开 / 全部收起、清除筛选；计数：显示 N / M；
+  - 风险矩阵的行点击即按该类别/图页筛选（再点一次取消），选中行高亮；
+- 折叠行点击展开；筛选后无可见卡片的分组自动隐藏，组头计数实时更新；
 - 评审状态存 `localStorage`，刷新/重开报告仍保留；导出评审纪要按钮生成 Markdown；
-- URL hash 支持 `#<findingKey>` 直接定位（所有模式）；兼容旧 `#F-003`；
+- URL hash 支持 `#<findingKey>` 直接定位并自动展开（所有模式）；兼容旧 `#F-003`；
 - 筛选状态写入 URL query 仅在目录模式（非 `--self-contained`）启用；`file://` / 单文件模式下只保证 hash 定位，不做 query 持久化，避免刷新丢失；
-- 空状态：显示“当前筛选无结果”，不显示空白页；
-- **全板 0 finding**：仪表盘显示 0，顶部“最需要关注”显示“未发现 P0/P1”，覆盖率/审查范围照常展示，不隐藏报告主体。
+- 空状态：筛选无结果时显示“没有符合筛选条件的问题”；初始状态该占位必须隐藏；
+- **全板 0 finding**：结论区显示“未发现正式问题”，覆盖与审查范围照常展示，不隐藏报告主体。
 
 #### 6.9.7 打印与导出
 
-- `@media print`：隐藏工具栏、筛选、复制按钮、lightbox；
+- `@media print`：隐藏工具栏、筛选、复制按钮、lightbox、评审操作；P2/P3 折叠项自动展开；
 - 卡片 `break-inside: avoid`，避免截图和证据被分页切断；
 - 截图最大高度 300px，保证每页能放下 1~2 条 finding；
 - 打印保留颜色语义，但不过度依赖背景色；

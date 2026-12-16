@@ -4,6 +4,18 @@ All notable changes to this project are documented in this file.
 
 本文件记录项目的重要变更。
 
+## [Unreleased]
+
+### Added / 新增
+
+- Review coverage: new C-SI checklist domain (signal integrity & layout notes) plus 22 items for analog chain, derating, robustness and DFM/DFT; packets now hand C-BOM/C-TST/C-SEN/C-NET/C-SI to the AI through a cross-design `consistency` packet; the report lists review limitations.
+  审查覆盖：新增 C-SI 清单域（信号完整性与布局约束）与 22 条模拟链路/降额/鲁棒性/DFM/DFT 条目；审查包通过跨器件 `consistency` 包把 C-BOM/C-TST/C-SEN/C-NET/C-SI 交给 AI；报告新增“审查限制”区块。
+
+### Changed / 变更
+
+- Report redesign: sticky toolbar with severity filters, verdict + coverage overview, category/page matrices, findings grouped by severity (P0/P1 expanded, P2/P3 collapsed); the empty-state placeholder no longer shows when nothing is filtered; all UI text goes through i18n.
+  报告重设计：粘性工具栏（级别即筛选）、结论与覆盖概览、类别/图页矩阵、按级别分组的问题清单（P0/P1 展开、P2/P3 折叠）；修复空状态占位常驻显示；界面文案全部走 i18n。
+
 ## [0.0.2] - 2026-11-20
 
 ### Added / 新增
