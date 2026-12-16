@@ -1529,6 +1529,8 @@ test('BOM: a UTF-16LE tab-separated export is parsed instead of silently skippin
   assert.deepEqual(bom.rows[0].designators, ['R1', 'R2']);
   assert.equal(bom.rows[0].supplierPart, 'C23186');
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test('R013 reports an LED across the rails even when other resistors touch those rails', () => {
   const ledPins = [['1', 'K', 'GND'], ['2', 'A', '3V3']];
   const model = buildModel(netlist({
@@ -1563,6 +1565,8 @@ test('R013 accepts a series resistor on either side of the LED', () => {
     r: comp('r', 'R1', { Value: '330' }, [['1', '1', '3V3'], ['2', '2', 'N1']]),
   }));
   assert.ok(!lintModel(highSide, { mode: 'standard' }).findings.some(x => x.ruleId === 'R013'));
+});
+
 test('R050 does not compare fallback text (part name, manufacturer part) as a value', () => {
   // Neither part has a Value property; displayValue falls back to the LCSC part name / manufacturer part.
   const model = buildModel(netlist({
@@ -1594,6 +1598,8 @@ test('R050 compares the BOM Value column, not the Comment column', async () => {
   assert.equal(f[0].severity, 'P1');
   assert.equal(f[0].params.part, 'C1525');
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test('classification: "开关频率" (switching frequency) in a description does not make a driver IC a switch', () => {
   const driver = classifyComponent({
     designator: 'U2', name: 'HT16K33A-28SOP', description: '开关频率:-;通道数:1;拓扑结构:-;', props: {}, pins: [],
