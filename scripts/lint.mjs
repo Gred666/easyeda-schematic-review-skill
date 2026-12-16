@@ -1107,13 +1107,14 @@ export function lintModel(model, options = {}) {
     };
     for (const comp of model.components) {
       if (!comp.addIntoBom || comp.dnp === true) continue;
-      const value = comp.rawValue ?? comp.displayValue;
+      // rawValue only: displayValue falls back to the part name or manufacturer part, which is not a value.
+      const value = comp.rawValue;
       add(comp.supplierPart, value, comp.designator);
       add(comp.manufacturerPart, value, comp.designator);
     }
     if (bom.available) {
       for (const row of bom.rows) {
-        for (const d of row.designators) add(row.supplierPart, row.value, d);
+        for (const d of row.designators) add(row.supplierPart, row.explicitValue, d);
       }
     }
     const seenSets = new Set();

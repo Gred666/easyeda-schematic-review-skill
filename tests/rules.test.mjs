@@ -1508,6 +1508,37 @@ test('cli mode waits for project loading before opening a page', async () => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test('R050 does not compare fallback text (part name, manufacturer part) as a value', () => {
+  // Neither part has a Value property; displayValue falls back to the LCSC part name / manufacturer part.
+  const model = buildModel(netlist({
+    a: comp('a', 'U4', { 'Supplier Part': 'C82942', 'LCSC Part Name': '3.3V 500mA 6V', 'Manufacturer Part': 'ME6211C33M5G-N' }, [['1', 'VIN', '5V'], ['2', 'VSS', 'GND']]),
+    b: comp('b', 'U5', { 'Supplier Part': 'C82942', 'Manufacturer Part': 'ME6211C33M5G-N' }, [['1', 'VIN', '5V'], ['2', 'VSS', 'GND']]),
+  }));
+  const lint = lintModel(model, { mode: 'standard' });
+  assert.ok(!lint.findings.some(f => f.ruleId === 'R050'));
+});
+
+test('R050 compares the BOM Value column, not the Comment column', async () => {
+  const { readBom } = await import('../scripts/bom-check.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sch-review-bom-'));
+  const header = 'No.\tQuantity\tComment\tDesignator\tValue\tSupplier Part\n';
+  const model = buildModel(netlist({
+    a: comp('a', 'U4', { 'Supplier Part': 'C82942', Value: 'ME6211C33M5G-N' }, [['1', 'VIN', '5V'], ['2', 'VSS', 'GND']]),
+  }));
+  // Same supplier part, different Comment text, empty Value: not a value conflict.
+  fs.writeFileSync(path.join(dir, 'comment.csv'), header +
+    '1\t1\tME6211C33M5G-N\tU4\t\tC82942\n2\t1\t3.3V 500mA 6V\tU5\t\tC82942\n');
+  const noConflict = lintModel(model, { mode: 'standard', bom: readBom(path.join(dir, 'comment.csv')) });
+  assert.ok(!noConflict.findings.some(f => f.ruleId === 'R050'));
+  // Same supplier part with two different explicit Values is a real conflict.
+  fs.writeFileSync(path.join(dir, 'value.csv'), header +
+    '1\t1\t100nF\tC1\t100nF\tC1525\n2\t1\t10nF\tC2\t10nF\tC1525\n');
+  const conflict = lintModel(model, { mode: 'standard', bom: readBom(path.join(dir, 'value.csv')) });
+  const f = conflict.findings.filter(x => x.ruleId === 'R050');
+  assert.equal(f.length, 1);
+  assert.equal(f[0].severity, 'P1');
+  assert.equal(f[0].params.part, 'C1525');
+  fs.rmSync(dir, { recursive: true, force: true });
 test('classification: "开关频率" (switching frequency) in a description does not make a driver IC a switch', () => {
   const driver = classifyComponent({
     designator: 'U2', name: 'HT16K33A-28SOP', description: '开关频率:-;通道数:1;拓扑结构:-;', props: {}, pins: [],
