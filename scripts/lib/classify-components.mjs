@@ -124,7 +124,7 @@ const DESCRIPTION_RULES = [
   [/\bantenna\b|天线/i, 'antenna'],
   [/\bbattery\b|电池/i, 'power_source'],
   [/\btest\s*point\b|测试点/i, 'testpoint'],
-  [/\bswitch\b|\bbutton\b|开关|按键/i, 'switch'],
+  [/\bswitch\b|\bbutton\b|开关(?!频率)|按键/i, 'switch'], // 开关频率 = switching frequency, a regulator/driver parameter
   [/\btransistor\b|\bbjt\b|三极管/i, 'transistor'],
   [/\b(mcu|soc|fpga|op[- ]?amp|adc|dac|555|logic)\b|\b(ne555|lm555|na555)\b|集成电路|芯片/i, 'ic'],
 ];
