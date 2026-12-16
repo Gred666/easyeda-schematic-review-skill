@@ -544,7 +544,10 @@ export function lintModel(model, options = {}) {
   for (const comp of model.components) {
     if (comp.category !== 'led') continue;
     const nets = componentNets(comp);
-    if (!nets.some(n => findSeriesResistor(model, n))) {
+    // Only a resistor on the LED's signal net can limit its current; any resistor
+    // on a power or ground rail (pull-up, divider) would otherwise count.
+    const signalNets = nets.filter(n => !isGroundNetName(n) && !isPowerNetName(n));
+    if (!signalNets.some(n => findSeriesResistor(model, n))) {
       push(mkFinding('R013', 'P1', 'medium', 'component', { designator: comp.designator },
         [{ kind: 'component', uid: comp.uid, designator: comp.designator }, ...nets.map(n => ({ kind: 'net', net: n, pins: [] }))],
         { designators: [comp.designator], uids: [comp.uid], nets }));
@@ -1107,13 +1110,14 @@ export function lintModel(model, options = {}) {
     };
     for (const comp of model.components) {
       if (!comp.addIntoBom || comp.dnp === true) continue;
-      const value = comp.rawValue ?? comp.displayValue;
+      // rawValue only: displayValue falls back to the part name or manufacturer part, which is not a value.
+      const value = comp.rawValue;
       add(comp.supplierPart, value, comp.designator);
       add(comp.manufacturerPart, value, comp.designator);
     }
     if (bom.available) {
       for (const row of bom.rows) {
-        for (const d of row.designators) add(row.supplierPart, row.value, d);
+        for (const d of row.designators) add(row.supplierPart, row.explicitValue, d);
       }
     }
     const seenSets = new Set();
