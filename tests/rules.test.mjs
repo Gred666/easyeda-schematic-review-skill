@@ -1508,6 +1508,40 @@ test('cli mode waits for project loading before opening a page', async () => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test('R013 reports an LED across the rails even when other resistors touch those rails', () => {
+  const ledPins = [['1', 'K', 'GND'], ['2', 'A', '3V3']];
+  const model = buildModel(netlist({
+    l: comp('l', 'LED1', {}, ledPins),
+    pu: comp('pu', 'R2', { Value: '10k' }, [['1', '1', '3V3'], ['2', '2', 'NRST']]),
+    pd: comp('pd', 'R3', { Value: '5.1k' }, [['1', '1', 'CC1'], ['2', '2', 'GND']]),
+  }));
+  const f = lintModel(model, { mode: 'standard' }).findings.filter(x => x.ruleId === 'R013');
+  assert.equal(f.length, 1);
+  assert.equal(f[0].params.designator, 'LED1');
+  assert.equal(f[0].severity, 'P1');
+});
+
+test('R013 reports a GPIO-driven LED with no resistor even when the ground net has other resistors', () => {
+  const model = buildModel(netlist({
+    u: comp('u', 'U1', { 'Manufacturer Part': 'CH32V203C8T6' }, [['1', 'VDD', '3V3'], ['2', 'VSS', 'GND'], ['3', 'PA1', 'LED_GPIO']]),
+    l: comp('l', 'LED1', {}, [['1', 'K', 'GND'], ['2', 'A', 'LED_GPIO']]),
+    pd: comp('pd', 'R3', { Value: '5.1k' }, [['1', '1', 'CC1'], ['2', '2', 'GND']]),
+  }));
+  const f = lintModel(model, { mode: 'standard' }).findings.filter(x => x.ruleId === 'R013');
+  assert.deepEqual(f.map(x => x.params.designator), ['LED1']);
+});
+
+test('R013 accepts a series resistor on either side of the LED', () => {
+  const lowSide = buildModel(netlist({
+    l: comp('l', 'LED1', {}, [['1', 'K', 'N1'], ['2', 'A', '3V3']]),
+    r: comp('r', 'R1', { Value: '330' }, [['1', '1', 'N1'], ['2', '2', 'GND']]),
+  }));
+  assert.ok(!lintModel(lowSide, { mode: 'standard' }).findings.some(x => x.ruleId === 'R013'));
+  const highSide = buildModel(netlist({
+    l: comp('l', 'LED1', {}, [['1', 'K', 'GND'], ['2', 'A', 'N1']]),
+    r: comp('r', 'R1', { Value: '330' }, [['1', '1', '3V3'], ['2', '2', 'N1']]),
+  }));
+  assert.ok(!lintModel(highSide, { mode: 'standard' }).findings.some(x => x.ruleId === 'R013'));
 test('R050 does not compare fallback text (part name, manufacturer part) as a value', () => {
   // Neither part has a Value property; displayValue falls back to the LCSC part name / manufacturer part.
   const model = buildModel(netlist({
